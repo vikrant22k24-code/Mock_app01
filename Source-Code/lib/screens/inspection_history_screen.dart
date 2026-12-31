@@ -126,6 +126,18 @@ class InspectionHistoryScreen extends StatelessWidget {
                                       label: 'Engine: ${item.engineCondition.label}',
                                       color: _colorForRating(item.engineCondition),
                                     ),
+                                    _StatusPill(
+                                      label: '${item.odometerKm} km',
+                                      color: item.hasOdometerWarning
+                                          ? const Color(0xFFB45309)
+                                          : colors.primary,
+                                    ),
+                                    _StatusPill(
+                                      label: 'Docs: ${item.verifiedDocumentCount}/4',
+                                      color: item.verifiedDocumentCount == 4
+                                          ? const Color(0xFF0F766E)
+                                          : const Color(0xFFB45309),
+                                    ),
                                   ],
                                 ),
                               ],
@@ -229,6 +241,51 @@ class _InspectionDetailScreen extends StatelessWidget {
               ('Oil Leakage', inspection.oilLeakageLabel),
               ('Unusual Sounds', inspection.unusualSoundsLabel),
               if (inspection.engineNotes.isNotEmpty) ('Notes', inspection.engineNotes),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _DetailCard(
+            title: 'Tyres & Brakes',
+            rows: [
+              ('Tyre Condition', inspection.tyreCondition.label),
+              ('Tyre Wear', inspection.tyreWearLabel),
+              ('Brake Performance', inspection.brakePerformance.label),
+              ('Brake Condition', inspection.brakeCondition.label),
+              if (inspection.tyreBrakeNotes.isNotEmpty) ('Notes', inspection.tyreBrakeNotes),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _DetailCard(
+            title: 'Interior Inspection',
+            rows: [
+              ('Seats', inspection.seatsStatus.label),
+              ('Dashboard', inspection.dashboardStatus.label),
+              ('Seat Belts', inspection.seatBeltsStatus.label),
+              ('Air Conditioning', inspection.acStatus.label),
+              if (inspection.interiorNotes.isNotEmpty) ('Notes', inspection.interiorNotes),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _DetailCard(
+            title: 'Odometer Check',
+            rows: [
+              ('Reading', '${inspection.odometerKm} km'),
+              ('Check Status', inspection.odometerInconsistencySummary),
+              (
+                'Manual Flag',
+                inspection.odometerInconsistencySuspected ? 'Inconsistency suspected' : 'None',
+              ),
+              if (inspection.odometerNotes.isNotEmpty) ('Notes', inspection.odometerNotes),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _DetailCard(
+            title: 'Document Verification',
+            rows: [
+              ('Insurance', inspection.insuranceStatus.label),
+              ('Registration Certificate (RC)', inspection.rcStatus.label),
+              ('Pollution Certificate (PUC)', inspection.pucStatus.label),
+              ('Service Records', inspection.serviceRecordsStatus.label),
             ],
           ),
         ],

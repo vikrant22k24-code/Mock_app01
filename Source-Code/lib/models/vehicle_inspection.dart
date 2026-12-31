@@ -17,6 +17,15 @@ enum CheckRating {
   final String label;
 }
 
+enum DocumentStatus {
+  verified('Verified'),
+  missing('Missing'),
+  expired('Expired');
+
+  const DocumentStatus(this.label);
+  final String label;
+}
+
 class VehicleInspection {
   const VehicleInspection({
     required this.id,
@@ -39,6 +48,23 @@ class VehicleInspection {
     required this.oilLeakage,
     required this.unusualSounds,
     required this.engineNotes,
+    required this.tyreCondition,
+    required this.tyreWear,
+    required this.brakePerformance,
+    required this.brakeCondition,
+    required this.tyreBrakeNotes,
+    required this.seatsStatus,
+    required this.dashboardStatus,
+    required this.seatBeltsStatus,
+    required this.acStatus,
+    required this.interiorNotes,
+    required this.odometerKm,
+    required this.odometerInconsistencySuspected,
+    required this.odometerNotes,
+    required this.insuranceStatus,
+    required this.rcStatus,
+    required this.pucStatus,
+    required this.serviceRecordsStatus,
   });
 
   final String id;
@@ -70,6 +96,31 @@ class VehicleInspection {
   final CheckRating unusualSounds;
   final String engineNotes;
 
+  // Tyre & brake inspection
+  final CheckRating tyreCondition;
+  final CheckRating tyreWear;
+  final CheckRating brakePerformance;
+  final CheckRating brakeCondition;
+  final String tyreBrakeNotes;
+
+  // Interior inspection
+  final CheckRating seatsStatus;
+  final CheckRating dashboardStatus;
+  final CheckRating seatBeltsStatus;
+  final CheckRating acStatus;
+  final String interiorNotes;
+
+  // Odometer check
+  final int odometerKm;
+  final bool odometerInconsistencySuspected;
+  final String odometerNotes;
+
+  // Document verification
+  final DocumentStatus insuranceStatus;
+  final DocumentStatus rcStatus;
+  final DocumentStatus pucStatus;
+  final DocumentStatus serviceRecordsStatus;
+
   String get displayName => '$year $brand $model'.trim();
 
   bool get hasAnyAccidentFlag =>
@@ -86,4 +137,47 @@ class VehicleInspection {
         CheckRating.fair => 'Minor Noise',
         CheckRating.issue => 'Loud / Knocking',
       };
+
+  String get tyreWearLabel => switch (tyreWear) {
+        CheckRating.good => 'Minimal Wear',
+        CheckRating.fair => 'Moderate Wear',
+        CheckRating.issue => 'Heavily Worn',
+      };
+
+  String get odometerInconsistencySummary {
+    final parsedYear = int.tryParse(year);
+    if (parsedYear == null) {
+      return odometerInconsistencySuspected
+          ? 'Manual flag: possible inconsistency'
+          : 'Reading recorded';
+    }
+    final age = (createdAt.year - parsedYear).clamp(1, 50);
+    final avgPerYear = odometerKm / age;
+    if (odometerInconsistencySuspected) {
+      return 'Flagged: possible rollback or wear mismatch';
+    }
+    if (age >= 4 && odometerKm < 10000) {
+      return 'Low reading for age (~${avgPerYear.round()} km/yr) — verify records';
+    }
+    if (avgPerYear > 30000) {
+      return 'High usage (~${avgPerYear.round()} km/yr) — inspect wear closely';
+    }
+    return 'Consistent with vehicle age (~${avgPerYear.round()} km/yr)';
+  }
+
+  bool get hasOdometerWarning {
+    final parsedYear = int.tryParse(year);
+    if (odometerInconsistencySuspected) return true;
+    if (parsedYear == null) return false;
+    final age = (createdAt.year - parsedYear).clamp(1, 50);
+    final avgPerYear = odometerKm / age;
+    return (age >= 4 && odometerKm < 10000) || avgPerYear > 30000;
+  }
+
+  int get verifiedDocumentCount => [
+        insuranceStatus,
+        rcStatus,
+        pucStatus,
+        serviceRecordsStatus,
+      ].where((s) => s == DocumentStatus.verified).length;
 }

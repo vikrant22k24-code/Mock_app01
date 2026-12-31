@@ -90,6 +90,31 @@ void main() {
     expect(find.text('Engine Condition'), findsOneWidget);
     expect(find.text('Oil Leakage'), findsOneWidget);
     expect(find.text('Unusual Sounds'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // Step 5: Tyres & Brakes
+    expect(find.text('Tyre Condition'), findsOneWidget);
+    expect(find.text('Tyre Wear'), findsOneWidget);
+    expect(find.text('Brake Performance'), findsOneWidget);
+    expect(find.text('Brake Condition'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // Step 6: Interior Inspection
+    expect(find.text('Seats'), findsOneWidget);
+    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Seat Belts'), findsOneWidget);
+    expect(find.text('Air Conditioning'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // Step 7: Odometer & Documents
+    await tester.enterText(find.widgetWithText(TextFormField, 'Odometer Reading (km)'), '32000');
+    expect(find.text('Insurance'), findsOneWidget);
+    expect(find.text('Registration Certificate (RC)'), findsOneWidget);
+    expect(find.text('Pollution Certificate (PUC)'), findsOneWidget);
+    expect(find.text('Service Records'), findsOneWidget);
     await tester.tap(find.text('Save Inspection'));
     await tester.pumpAndSettle();
 
@@ -99,5 +124,7 @@ void main() {
     expect(find.text('2023 Toyota Fortuner'), findsOneWidget);
     expect(find.textContaining('SUV'), findsOneWidget);
     expect(find.textContaining('MH12AB1234'), findsOneWidget);
+    expect(find.text('32000 km'), findsOneWidget);
+    expect(find.text('Docs: 4/4'), findsOneWidget);
   });
 }

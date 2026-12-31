@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/vehicle_inspection.dart';
@@ -898,19 +901,78 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
     );
   }
 
-  void _addPhoto() {
-    final index = _photos.length + 1;
-    final slug = _selectedPhotoCategory.toLowerCase().replaceAll(' ', '_');
-    setState(() {
-      _photos.add(
-        InspectionPhotoItem(
-          id: '${DateTime.now().microsecondsSinceEpoch}_$index',
-          label: _selectedPhotoCategory,
-          fileName: '${slug}_$index.jpg',
-          capturedAt: DateTime.now(),
+  final _imagePicker = ImagePicker();
+  bool _isPickingPhoto = false;
+
+  Future<void> _showPhotoSourceSheet() async {
+    if (_isPickingPhoto) return;
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Take Photo (Camera)'),
+                onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Choose from Gallery'),
+                onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (source == null || !mounted) return;
+    await _pickPhoto(source);
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    setState(() => _isPickingPhoto = true);
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 80,
+        maxWidth: 1600,
+      );
+      if (picked == null || !mounted) return;
+
+      final index = _photos.length + 1;
+      setState(() {
+        _photos.add(
+          InspectionPhotoItem(
+            id: '${DateTime.now().microsecondsSinceEpoch}_$index',
+            label: _selectedPhotoCategory,
+            fileName: picked.name,
+            filePath: picked.path,
+            capturedAt: DateTime.now(),
+          ),
+        );
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            source == ImageSource.camera
+                ? 'Could not open camera. Please check camera permission and try again.'
+                : 'Could not open gallery. Please check storage/photo permission and try again.',
+          ),
         ),
       );
-    });
+    } finally {
+      if (mounted) {
+        setState(() => _isPickingPhoto = false);
+      }
+    }
   }
 
   void _addDamageReport() {
@@ -1043,9 +1105,17 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(
-          onPressed: _addPhoto,
-          icon: const Icon(Icons.add_a_photo_outlined),
-          label: Text('Upload $_selectedPhotoCategory Photo'),
+          onPressed: _isPickingPhoto ? null : _showPhotoSourceSheet,
+          icon: _isPickingPhoto
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.add_a_photo_outlined),
+          label: Text(
+            _isPickingPhoto ? 'Opening Picker...' : 'Upload $_selectedPhotoCategory Photo',
+          ),
         ),
         if (_photos.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -1054,9 +1124,32 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
               children: [
                 for (final photo in _photos)
                   ListTile(
-                    leading: Icon(Icons.photo_outlined, color: colors.primary),
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: photo.filePath != null && File(photo.filePath!).existsSync()
+                            ? Image.file(
+                                File(photo.filePath!),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Icon(
+                                  Icons.broken_image_outlined,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              )
+                            : Container(
+                                color: colors.primary.withValues(alpha: 0.1),
+                                child: Icon(Icons.photo_outlined, color: colors.primary),
+                              ),
+                      ),
+                    ),
                     title: Text(photo.label),
-                    subtitle: Text(photo.fileName),
+                    subtitle: Text(
+                      photo.fileName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline_rounded),
                       onPressed: () => setState(() => _photos.remove(photo)),

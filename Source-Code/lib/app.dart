@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,6 +24,7 @@ class _AutomobileAppState extends State<AutomobileApp> {
   static const _prefNameKey = 'user_name';
   static const _prefPhoneKey = 'user_phone';
   static const _prefEmailKey = 'user_email';
+  static const _prefInspectionsKey = 'inspection_history_v1';
 
   _AppRoute _route = _AppRoute.welcome;
   UserProfile? _currentUser;
@@ -31,21 +34,38 @@ class _AutomobileAppState extends State<AutomobileApp> {
   @override
   void initState() {
     super.initState();
-    _restoreUser();
+    _restoreState();
   }
 
-  Future<void> _restoreUser() async {
+  Future<void> _restoreState() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final name = prefs.getString(_prefNameKey);
       final phone = prefs.getString(_prefPhoneKey) ?? '';
       final email = prefs.getString(_prefEmailKey);
-      if (name != null && email != null && mounted) {
-        final profile = UserProfile(name: name, phone: phone, email: email);
-        setState(() {
-          _registeredUsers[email.toLowerCase()] = profile;
-        });
+      final rawInspections = prefs.getStringList(_prefInspectionsKey) ?? const [];
+
+      final loadedInspections = <VehicleInspection>[];
+      for (final raw in rawInspections) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          loadedInspections.add(VehicleInspection.fromJson(decoded));
+        }
       }
+
+      if (!mounted) return;
+      setState(() {
+        if (name != null && email != null) {
+          _registeredUsers[email.toLowerCase()] = UserProfile(
+            name: name,
+            phone: phone,
+            email: email,
+          );
+        }
+        if (_inspections.isEmpty && loadedInspections.isNotEmpty) {
+          _inspections.addAll(loadedInspections);
+        }
+      });
     } catch (_) {
       // Safe fallback when SharedPreferences is unavailable (e.g. widget tests).
     }
@@ -57,6 +77,16 @@ class _AutomobileAppState extends State<AutomobileApp> {
       await prefs.setString(_prefNameKey, profile.name);
       await prefs.setString(_prefPhoneKey, profile.phone);
       await prefs.setString(_prefEmailKey, profile.email);
+    } catch (_) {
+      // Ignore storage errors so UI flow continues.
+    }
+  }
+
+  Future<void> _saveInspections() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = _inspections.map((i) => jsonEncode(i.toJson())).toList();
+      await prefs.setStringList(_prefInspectionsKey, encoded);
     } catch (_) {
       // Ignore storage errors so UI flow continues.
     }
@@ -97,10 +127,23 @@ class _AutomobileAppState extends State<AutomobileApp> {
     });
   }
 
+  void _handleUpdateProfile(UserProfile updated) {
+    final oldKey = _currentUser?.email.toLowerCase();
+    if (oldKey != null && oldKey != updated.email.toLowerCase()) {
+      _registeredUsers.remove(oldKey);
+    }
+    _registeredUsers[updated.email.toLowerCase()] = updated;
+    _saveUser(updated);
+    setState(() {
+      _currentUser = updated;
+    });
+  }
+
   void _handleSaveInspection(VehicleInspection inspection) {
     setState(() {
       _inspections.insert(0, inspection);
     });
+    _saveInspections();
   }
 
   void _handleLogout() {
@@ -132,6 +175,7 @@ class _AutomobileAppState extends State<AutomobileApp> {
               const UserProfile(name: 'Guest', phone: '', email: 'guest@buyrightauto.com'),
           inspections: _inspections,
           onSaveInspection: _handleSaveInspection,
+          onUpdateProfile: _handleUpdateProfile,
           onLogout: _handleLogout,
         ),
     };

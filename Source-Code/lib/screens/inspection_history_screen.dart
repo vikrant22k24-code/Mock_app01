@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/vehicle_inspection.dart';
@@ -200,7 +203,21 @@ class _InspectionDetailScreen extends StatelessWidget {
     final factors = inspection.riskFactors;
 
     return Scaffold(
-      appBar: AppBar(title: Text(inspection.registrationNumber)),
+      appBar: AppBar(
+        title: Text(inspection.registrationNumber),
+        actions: [
+          IconButton(
+            tooltip: 'Copy Report',
+            icon: const Icon(Icons.copy_rounded),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: inspection.toReportText()));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Full inspection report copied to clipboard')),
+              );
+            },
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -274,6 +291,70 @@ class _InspectionDetailScreen extends StatelessWidget {
                   ),
                 ],
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        inspection.riskLevel == RiskLevel.low
+                            ? Icons.verified_rounded
+                            : Icons.build_circle_outlined,
+                        color: riskColor,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Recommendations',
+                          style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    inspection.recommendationTitle,
+                    style: textTheme.titleSmall?.copyWith(
+                      color: riskColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final rec in inspection.recommendations)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('• ', style: TextStyle(color: riskColor, fontWeight: FontWeight.w700)),
+                          Expanded(
+                            child: Text(
+                              rec,
+                              style: textTheme.bodyMedium?.copyWith(height: 1.35),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: inspection.toReportText()));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Full inspection report copied to clipboard')),
+                      );
+                    },
+                    icon: const Icon(Icons.assignment_outlined),
+                    label: const Text('Copy Full Report'),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -389,13 +470,78 @@ class _InspectionDetailScreen extends StatelessWidget {
                   ],
           ),
           const SizedBox(height: 12),
-          _DetailCard(
-            title: 'Inspection Photos (${inspection.photos.length})',
-            rows: inspection.photos.isEmpty
-                ? const [('Status', 'No photos uploaded')]
-                : [
-                    for (final p in inspection.photos) (p.label, p.fileName),
-                  ],
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Inspection Photos (${inspection.photos.length})',
+                    style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 10),
+                  if (inspection.photos.isEmpty)
+                    Text(
+                      'No photos uploaded',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    )
+                  else
+                    for (final p in inspection.photos)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: p.filePath != null && File(p.filePath!).existsSync()
+                                ? Image.file(
+                                    File(p.filePath!),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
+                                  )
+                                : Container(
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                    child: Icon(
+                                      Icons.photo_outlined,
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        title: Text(p.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        subtitle: Text(
+                          p.fileName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: p.filePath != null && File(p.filePath!).existsSync()
+                            ? () => showDialog<void>(
+                                  context: context,
+                                  builder: (_) => Dialog(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Image.file(File(p.filePath!), fit: BoxFit.contain),
+                                        Padding(
+                                          padding: const EdgeInsets.all(12),
+                                          child: Text(
+                                            p.label,
+                                            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                            : null,
+                      ),
+                ],
+              ),
+            ),
           ),
         ],
       ),

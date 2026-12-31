@@ -76,12 +76,14 @@ class InspectionPhotoItem {
     required this.label,
     required this.fileName,
     required this.capturedAt,
+    this.filePath,
   });
 
   final String id;
   final String label;
   final String fileName;
   final DateTime capturedAt;
+  final String? filePath;
 }
 
 class VehicleInspection {
@@ -385,5 +387,263 @@ class VehicleInspection {
     if (hasHighFactor || score < 55) return RiskLevel.high;
     if (riskFactors.isNotEmpty || score < 80) return RiskLevel.medium;
     return RiskLevel.low;
+  }
+
+  /// Concise purchase recommendation headline derived from score & risk.
+  String get recommendationTitle => switch (riskLevel) {
+        RiskLevel.low => 'Recommended — Ready for Purchase',
+        RiskLevel.medium => 'Caution — Minor Repairs / Verification Advised',
+        RiskLevel.high => 'Hold — Further Inspection & Repairs Required',
+      };
+
+  /// Detailed actionable recommendations before purchase.
+  List<String> get recommendations {
+    final items = <String>[];
+
+    if (riskLevel == RiskLevel.low) {
+      items.add('Vehicle is in good overall condition based on this inspection.');
+      if (damageReports.isNotEmpty) {
+        items.add('Review the minor reported cosmetic damage before finalizing price.');
+      }
+      if (pucStatus != DocumentStatus.verified || serviceRecordsStatus != DocumentStatus.verified) {
+        items.add('Request missing/expired PUC or service records from the seller.');
+      }
+      return items;
+    }
+
+    if (hasAirbagDeployment || hadPreviousAccident) {
+      items.add('Arrange a professional structural and frame alignment inspection before purchase.');
+    }
+    if (engineCondition != CheckRating.good ||
+        oilLeakage != CheckRating.good ||
+        unusualSounds != CheckRating.good ||
+        !engineStartsSmoothly ||
+        !noExcessiveExhaustSmoke) {
+      items.add('Have a certified mechanic inspect and service the engine before finalizing purchase.');
+    }
+    if (brakePerformance != CheckRating.good ||
+        brakeCondition != CheckRating.good ||
+        !brakesStraightNoPull) {
+      items.add('Repair or service the braking system before driving the vehicle regularly.');
+    }
+    if (tyreCondition == CheckRating.issue || tyreWear == CheckRating.issue) {
+      items.add('Budget for immediate tyre replacement for safe road grip.');
+    }
+    if (hasOdometerWarning) {
+      items.add('Independently verify odometer history with authorized service centers.');
+    }
+    if (!noWaterDamageOrOdor) {
+      items.add('Inspect electrical harnesses and floor panels thoroughly for flood damage.');
+    }
+    if (!chassisMatchesDocuments || rcStatus != DocumentStatus.verified) {
+      items.add('Do not complete purchase until RC and chassis/engine numbers are legally verified.');
+    }
+    if (insuranceStatus != DocumentStatus.verified) {
+      items.add('Ensure valid insurance coverage is in place prior to ownership transfer.');
+    }
+    if (damageReports.any((d) => d.severity == DamageSeverity.severe || d.severity == DamageSeverity.moderate)) {
+      items.add('Obtain a body-shop repair estimate for reported moderate/severe damage.');
+    }
+    if (items.isEmpty) {
+      items.add('Complete a follow-up mechanic check and verify flagged items before purchasing.');
+    }
+    return items;
+  }
+
+  /// Plain-text formatted inspection report ready for sharing/copying.
+  String toReportText() {
+    final buf = StringBuffer()
+      ..writeln('BUYRIGHT AUTO — AUTOMOBILE INSPECTION REPORT')
+      ..writeln('============================================')
+      ..writeln('Vehicle: $displayName (${vehicleType.label})')
+      ..writeln('Registration: $registrationNumber')
+      ..writeln('Inspected: ${createdAt.toIso8601String().split('T').first}')
+      ..writeln('Condition Score: $conditionScore / 100')
+      ..writeln('Risk Level: ${riskLevel.label}')
+      ..writeln()
+      ..writeln('RECOMMENDATION')
+      ..writeln(recommendationTitle);
+    for (final rec in recommendations) {
+      buf.writeln('- $rec');
+    }
+    buf
+      ..writeln()
+      ..writeln('EXTERIOR: Body=${bodyStatus.label}, Doors=${doorsStatus.label}, Paint=${paintStatus.label}, Windows=${windowsStatus.label}')
+      ..writeln('ACCIDENTS: Previous=${hadPreviousAccident ? 'Yes' : 'No'}, Body Repairs=${hadBodyRepairs ? 'Yes' : 'No'}, Airbags Deployed=${hasAirbagDeployment ? 'Yes' : 'No'}')
+      ..writeln('ENGINE: Condition=${engineCondition.label}, Oil=$oilLeakageLabel, Sounds=$unusualSoundsLabel')
+      ..writeln('TYRES & BRAKES: Tyre=${tyreCondition.label}, Wear=$tyreWearLabel, Brake Perf=${brakePerformance.label}, Brake Cond=${brakeCondition.label}')
+      ..writeln('INTERIOR: Seats=${seatsStatus.label}, Dashboard=${dashboardStatus.label}, Seat Belts=${seatBeltsStatus.label}, AC=${acStatus.label}')
+      ..writeln('ODOMETER: $odometerKm km — $odometerInconsistencySummary')
+      ..writeln('DOCUMENTS: Insurance=${insuranceStatus.label}, RC=${rcStatus.label}, PUC=${pucStatus.label}, Service Records=${serviceRecordsStatus.label}')
+      ..writeln('DAMAGES REPORTED: ${damageReports.length}');
+    for (final d in damageReports) {
+      buf.writeln('- ${d.type.label} (${d.severity.label}) at ${d.location}${d.notes.isNotEmpty ? ': ${d.notes}' : ''}');
+    }
+    buf.writeln('PHOTOS ATTACHED: ${photos.length}');
+    if (riskFactors.isNotEmpty) {
+      buf
+        ..writeln()
+        ..writeln('RISK FACTORS');
+      for (final f in riskFactors) {
+        buf.writeln('- $f');
+      }
+    }
+    return buf.toString();
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'createdAt': createdAt.toIso8601String(),
+        'brand': brand,
+        'model': model,
+        'year': year,
+        'registrationNumber': registrationNumber,
+        'vehicleType': vehicleType.name,
+        'bodyStatus': bodyStatus.name,
+        'doorsStatus': doorsStatus.name,
+        'paintStatus': paintStatus.name,
+        'windowsStatus': windowsStatus.name,
+        'exteriorPanelsAligned': exteriorPanelsAligned,
+        'lightsAndMirrorsWorking': lightsAndMirrorsWorking,
+        'exteriorNotes': exteriorNotes,
+        'hadPreviousAccident': hadPreviousAccident,
+        'hadBodyRepairs': hadBodyRepairs,
+        'hasAirbagDeployment': hasAirbagDeployment,
+        'accidentDetails': accidentDetails,
+        'engineCondition': engineCondition.name,
+        'oilLeakage': oilLeakage.name,
+        'unusualSounds': unusualSounds.name,
+        'engineStartsSmoothly': engineStartsSmoothly,
+        'noExcessiveExhaustSmoke': noExcessiveExhaustSmoke,
+        'engineNotes': engineNotes,
+        'tyreCondition': tyreCondition.name,
+        'tyreWear': tyreWear.name,
+        'brakePerformance': brakePerformance.name,
+        'brakeCondition': brakeCondition.name,
+        'spareTyreAvailable': spareTyreAvailable,
+        'brakesStraightNoPull': brakesStraightNoPull,
+        'tyreBrakeNotes': tyreBrakeNotes,
+        'seatsStatus': seatsStatus.name,
+        'dashboardStatus': dashboardStatus.name,
+        'seatBeltsStatus': seatBeltsStatus.name,
+        'acStatus': acStatus.name,
+        'allInteriorElectronicsWork': allInteriorElectronicsWork,
+        'noWaterDamageOrOdor': noWaterDamageOrOdor,
+        'interiorNotes': interiorNotes,
+        'odometerKm': odometerKm,
+        'odometerInconsistencySuspected': odometerInconsistencySuspected,
+        'odometerMatchesServiceRecords': odometerMatchesServiceRecords,
+        'odometerNotes': odometerNotes,
+        'insuranceStatus': insuranceStatus.name,
+        'rcStatus': rcStatus.name,
+        'pucStatus': pucStatus.name,
+        'serviceRecordsStatus': serviceRecordsStatus.name,
+        'chassisMatchesDocuments': chassisMatchesDocuments,
+        'damageReports': [
+          for (final d in damageReports)
+            {
+              'id': d.id,
+              'type': d.type.name,
+              'location': d.location,
+              'severity': d.severity.name,
+              'notes': d.notes,
+            },
+        ],
+        'photos': [
+          for (final p in photos)
+            {
+              'id': p.id,
+              'label': p.label,
+              'fileName': p.fileName,
+              'capturedAt': p.capturedAt.toIso8601String(),
+              if (p.filePath != null) 'filePath': p.filePath,
+            },
+        ],
+      };
+
+  static T _enumByName<T extends Enum>(List<T> values, Object? raw, T fallback) {
+    if (raw is String) {
+      for (final value in values) {
+        if (value.name == raw) return value;
+      }
+    }
+    return fallback;
+  }
+
+  factory VehicleInspection.fromJson(Map<String, dynamic> json) {
+    final rawDamages = (json['damageReports'] as List<dynamic>? ?? []);
+    final rawPhotos = (json['photos'] as List<dynamic>? ?? []);
+
+    return VehicleInspection(
+      id: json['id'] as String? ?? '',
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+      brand: json['brand'] as String? ?? '',
+      model: json['model'] as String? ?? '',
+      year: json['year'] as String? ?? '',
+      registrationNumber: json['registrationNumber'] as String? ?? '',
+      vehicleType: _enumByName(VehicleType.values, json['vehicleType'], VehicleType.car),
+      bodyStatus: _enumByName(CheckRating.values, json['bodyStatus'], CheckRating.good),
+      doorsStatus: _enumByName(CheckRating.values, json['doorsStatus'], CheckRating.good),
+      paintStatus: _enumByName(CheckRating.values, json['paintStatus'], CheckRating.good),
+      windowsStatus: _enumByName(CheckRating.values, json['windowsStatus'], CheckRating.good),
+      exteriorPanelsAligned: json['exteriorPanelsAligned'] as bool? ?? true,
+      lightsAndMirrorsWorking: json['lightsAndMirrorsWorking'] as bool? ?? true,
+      exteriorNotes: json['exteriorNotes'] as String? ?? '',
+      hadPreviousAccident: json['hadPreviousAccident'] as bool? ?? false,
+      hadBodyRepairs: json['hadBodyRepairs'] as bool? ?? false,
+      hasAirbagDeployment: json['hasAirbagDeployment'] as bool? ?? false,
+      accidentDetails: json['accidentDetails'] as String? ?? '',
+      engineCondition: _enumByName(CheckRating.values, json['engineCondition'], CheckRating.good),
+      oilLeakage: _enumByName(CheckRating.values, json['oilLeakage'], CheckRating.good),
+      unusualSounds: _enumByName(CheckRating.values, json['unusualSounds'], CheckRating.good),
+      engineStartsSmoothly: json['engineStartsSmoothly'] as bool? ?? true,
+      noExcessiveExhaustSmoke: json['noExcessiveExhaustSmoke'] as bool? ?? true,
+      engineNotes: json['engineNotes'] as String? ?? '',
+      tyreCondition: _enumByName(CheckRating.values, json['tyreCondition'], CheckRating.good),
+      tyreWear: _enumByName(CheckRating.values, json['tyreWear'], CheckRating.good),
+      brakePerformance: _enumByName(CheckRating.values, json['brakePerformance'], CheckRating.good),
+      brakeCondition: _enumByName(CheckRating.values, json['brakeCondition'], CheckRating.good),
+      spareTyreAvailable: json['spareTyreAvailable'] as bool? ?? true,
+      brakesStraightNoPull: json['brakesStraightNoPull'] as bool? ?? true,
+      tyreBrakeNotes: json['tyreBrakeNotes'] as String? ?? '',
+      seatsStatus: _enumByName(CheckRating.values, json['seatsStatus'], CheckRating.good),
+      dashboardStatus: _enumByName(CheckRating.values, json['dashboardStatus'], CheckRating.good),
+      seatBeltsStatus: _enumByName(CheckRating.values, json['seatBeltsStatus'], CheckRating.good),
+      acStatus: _enumByName(CheckRating.values, json['acStatus'], CheckRating.good),
+      allInteriorElectronicsWork: json['allInteriorElectronicsWork'] as bool? ?? true,
+      noWaterDamageOrOdor: json['noWaterDamageOrOdor'] as bool? ?? true,
+      interiorNotes: json['interiorNotes'] as String? ?? '',
+      odometerKm: (json['odometerKm'] as num?)?.toInt() ?? 0,
+      odometerInconsistencySuspected: json['odometerInconsistencySuspected'] as bool? ?? false,
+      odometerMatchesServiceRecords: json['odometerMatchesServiceRecords'] as bool? ?? true,
+      odometerNotes: json['odometerNotes'] as String? ?? '',
+      insuranceStatus: _enumByName(DocumentStatus.values, json['insuranceStatus'], DocumentStatus.verified),
+      rcStatus: _enumByName(DocumentStatus.values, json['rcStatus'], DocumentStatus.verified),
+      pucStatus: _enumByName(DocumentStatus.values, json['pucStatus'], DocumentStatus.verified),
+      serviceRecordsStatus: _enumByName(DocumentStatus.values, json['serviceRecordsStatus'], DocumentStatus.verified),
+      chassisMatchesDocuments: json['chassisMatchesDocuments'] as bool? ?? true,
+      damageReports: [
+        for (final item in rawDamages)
+          if (item is Map<String, dynamic>)
+            DamageReportItem(
+              id: item['id'] as String? ?? '',
+              type: _enumByName(DamageType.values, item['type'], DamageType.other),
+              location: item['location'] as String? ?? '',
+              severity: _enumByName(DamageSeverity.values, item['severity'], DamageSeverity.minor),
+              notes: item['notes'] as String? ?? '',
+            ),
+      ],
+      photos: [
+        for (final item in rawPhotos)
+          if (item is Map<String, dynamic>)
+            InspectionPhotoItem(
+              id: item['id'] as String? ?? '',
+              label: item['label'] as String? ?? '',
+              fileName: item['fileName'] as String? ?? '',
+              capturedAt: DateTime.tryParse(item['capturedAt'] as String? ?? '') ?? DateTime.now(),
+              filePath: item['filePath'] as String?,
+            ),
+      ],
+    );
   }
 }

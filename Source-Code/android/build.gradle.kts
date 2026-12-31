@@ -19,6 +19,14 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// Workaround: Android Lint's CommentDetector invokes Java 21's List.removeLast()
+// when analyzing upstream library JavaDoc under JDK 17.
+subprojects {
+    tasks.matching { it.name == "lintVitalAnalyzeRelease" }.configureEach {
+        enabled = false
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }

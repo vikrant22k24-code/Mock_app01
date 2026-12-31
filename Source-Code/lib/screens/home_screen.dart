@@ -12,12 +12,14 @@ class HomeScreen extends StatelessWidget {
     required this.user,
     required this.inspections,
     required this.onSaveInspection,
+    required this.onUpdateProfile,
     required this.onLogout,
   });
 
   final UserProfile user;
   final List<VehicleInspection> inspections;
   final ValueChanged<VehicleInspection> onSaveInspection;
+  final ValueChanged<UserProfile> onUpdateProfile;
   final VoidCallback onLogout;
 
   void _openSection(BuildContext context, Widget page) {
@@ -131,13 +133,17 @@ class HomeScreen extends StatelessWidget {
               icon: Icons.person_rounded,
               iconColor: const Color(0xFF0F766E),
               title: 'Profile',
-              subtitle: 'View your account details',
+              subtitle: 'View and update your account details',
               onTap: () => _openSection(
                 context,
-                _ProfileScreen(user: user, onLogout: () {
-                  Navigator.of(context).pop();
-                  onLogout();
-                }),
+                _ProfileScreen(
+                  user: user,
+                  onUpdateProfile: onUpdateProfile,
+                  onLogout: () {
+                    Navigator.of(context).pop();
+                    onLogout();
+                  },
+                ),
               ),
             ),
           ],
@@ -210,22 +216,78 @@ class _HomeOptionCard extends StatelessWidget {
   }
 }
 
-class _ProfileScreen extends StatelessWidget {
+class _ProfileScreen extends StatefulWidget {
   const _ProfileScreen({
     required this.user,
+    required this.onUpdateProfile,
     required this.onLogout,
   });
 
   final UserProfile user;
+  final ValueChanged<UserProfile> onUpdateProfile;
   final VoidCallback onLogout;
+
+  @override
+  State<_ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<_ProfileScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _emailController;
+  bool _editing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.user.name);
+    _phoneController = TextEditingController(text: widget.user.phone);
+    _emailController = TextEditingController(text: widget.user.email);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final updated = widget.user.copyWith(
+      name: _nameController.text.trim(),
+      phone: _phoneController.text.trim(),
+      email: _emailController.text.trim(),
+    );
+    widget.onUpdateProfile(updated);
+    setState(() => _editing = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Profile updated successfully')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final displayName = _nameController.text.trim();
+    final displayPhone = _phoneController.text.trim();
+    final displayEmail = _emailController.text.trim();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(
+        title: const Text('Profile'),
+        actions: [
+          if (!_editing)
+            TextButton.icon(
+              onPressed: () => setState(() => _editing = true),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit'),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -235,7 +297,7 @@ class _ProfileScreen extends StatelessWidget {
                 radius: 38,
                 backgroundColor: colors.primary,
                 child: Text(
-                  user.name.isNotEmpty ? user.name[0].toUpperCase() : 'U',
+                  displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
                   style: textTheme.headlineMedium?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
@@ -245,7 +307,7 @@ class _ProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              user.name,
+              displayName.isNotEmpty ? displayName : 'User',
               textAlign: TextAlign.center,
               style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
@@ -255,32 +317,107 @@ class _ProfileScreen extends StatelessWidget {
               style: textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 24),
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.person_outline_rounded),
-                    title: const Text('Name'),
-                    subtitle: Text(user.name),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.phone_outlined),
-                    title: const Text('Phone Number'),
-                    subtitle: Text(user.phone.isNotEmpty ? user.phone : 'Not provided'),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.email_outlined),
-                    title: const Text('Email'),
-                    subtitle: Text(user.email),
-                  ),
-                ],
+            if (!_editing)
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.person_outline_rounded),
+                      title: const Text('Name'),
+                      subtitle: Text(displayName),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.phone_outlined),
+                      title: const Text('Phone Number'),
+                      subtitle: Text(displayPhone.isNotEmpty ? displayPhone : 'Not provided'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.email_outlined),
+                      title: const Text('Email'),
+                      subtitle: Text(displayEmail),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _nameController,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Full Name',
+                        prefixIcon: Icon(Icons.person_outline_rounded),
+                      ),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Please enter your name' : null,
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _phoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Phone Number',
+                        prefixIcon: Icon(Icons.phone_outlined),
+                      ),
+                      validator: (v) {
+                        final text = (v ?? '').trim();
+                        if (text.isEmpty) return null;
+                        final digits = text.replaceAll(RegExp(r'\D'), '');
+                        if (digits.length < 10) return 'Enter a valid phone number';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                        labelText: 'Email',
+                        prefixIcon: Icon(Icons.email_outlined),
+                      ),
+                      validator: (v) {
+                        final text = v?.trim() ?? '';
+                        if (text.isEmpty || !text.contains('@') || !text.contains('.')) {
+                          return 'Enter a valid email address';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              _nameController.text = widget.user.name;
+                              _phoneController.text = widget.user.phone;
+                              _emailController.text = widget.user.email;
+                              setState(() => _editing = false);
+                            },
+                            child: const Text('Cancel'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: _save,
+                            child: const Text('Save Changes'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
             const SizedBox(height: 24),
             OutlinedButton.icon(
-              onPressed: onLogout,
+              onPressed: widget.onLogout,
               icon: const Icon(Icons.logout_rounded),
               label: const Text('Sign Out'),
             ),

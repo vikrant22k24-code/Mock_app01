@@ -123,11 +123,19 @@ void main() {
     expect(find.text('Low Risk'), findsOneWidget);
     await tester.tap(find.text('Upload Front Photo'));
     await tester.pumpAndSettle();
-    expect(find.text('front_1.jpg'), findsOneWidget);
-
-    await tester.enterText(find.widgetWithText(TextFormField, 'Location / Panel'), 'Rear Bumper');
-    await tester.tap(find.text('Add Damage Report'));
+    expect(find.text('Take Photo (Camera)'), findsOneWidget);
+    expect(find.text('Choose from Gallery'), findsOneWidget);
+    // Dismiss bottom sheet in widget test environment
+    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Location / Panel'));
+    await tester.enterText(find.widgetWithText(TextFormField, 'Location / Panel'), 'Rear Bumper');
+    final addDamageBtn = find.text('Add Damage Report');
+    await tester.ensureVisible(addDamageBtn);
+    await tester.tap(addDamageBtn);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Scratch — Rear Bumper'));
     expect(find.text('Scratch — Rear Bumper'), findsOneWidget);
 
     await tester.tap(find.text('Save Inspection'));
@@ -143,5 +151,35 @@ void main() {
     expect(find.text('Low Risk'), findsOneWidget);
     expect(find.text('32000 km'), findsOneWidget);
     expect(find.text('Docs: 4/4'), findsOneWidget);
+
+    // Open full inspection report and verify recommendations
+    await tester.tap(find.text('2023 Toyota Fortuner'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recommendations'), findsOneWidget);
+    expect(find.text('Recommended — Ready for Purchase'), findsOneWidget);
+    expect(find.text('Copy Full Report'), findsOneWidget);
+  });
+
+  testWidgets('Profile details can be updated', (tester) async {
+    await tester.pumpWidget(const AutomobileApp());
+
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Full Name'), 'Alex Sharma');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Phone Number'), '9876543210');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'alex@buyrightauto.com');
+    await tester.tap(find.text('Register'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Full Name'), 'Alex Kumar');
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Alex Kumar'), findsWidgets);
   });
 }

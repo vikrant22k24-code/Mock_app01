@@ -23,6 +23,7 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
     'Tyres & Brakes',
     'Interior Inspection',
     'Odometer & Documents',
+    'Photos, Damage & Review',
   ];
 
   int _step = 0;
@@ -41,6 +42,8 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
   CheckRating _doorsStatus = CheckRating.good;
   CheckRating _paintStatus = CheckRating.good;
   CheckRating _windowsStatus = CheckRating.good;
+  bool _exteriorPanelsAligned = true;
+  bool _lightsAndMirrorsWorking = true;
   final _exteriorNotesController = TextEditingController();
 
   // Step 3: Accident Detection
@@ -53,6 +56,8 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
   CheckRating _engineCondition = CheckRating.good;
   CheckRating _oilLeakage = CheckRating.good;
   CheckRating _unusualSounds = CheckRating.good;
+  bool _engineStartsSmoothly = true;
+  bool _noExcessiveExhaustSmoke = true;
   final _engineNotesController = TextEditingController();
 
   // Step 5: Tyres & Brakes
@@ -60,6 +65,8 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
   CheckRating _tyreWear = CheckRating.good;
   CheckRating _brakePerformance = CheckRating.good;
   CheckRating _brakeCondition = CheckRating.good;
+  bool _spareTyreAvailable = true;
+  bool _brakesStraightNoPull = true;
   final _tyreBrakeNotesController = TextEditingController();
 
   // Step 6: Interior Inspection
@@ -67,16 +74,39 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
   CheckRating _dashboardStatus = CheckRating.good;
   CheckRating _seatBeltsStatus = CheckRating.good;
   CheckRating _acStatus = CheckRating.good;
+  bool _allInteriorElectronicsWork = true;
+  bool _noWaterDamageOrOdor = true;
   final _interiorNotesController = TextEditingController();
 
   // Step 7: Odometer & Documents
   final _odometerController = TextEditingController();
   bool _odometerInconsistencySuspected = false;
+  bool _odometerMatchesServiceRecords = true;
   final _odometerNotesController = TextEditingController();
   DocumentStatus _insuranceStatus = DocumentStatus.verified;
   DocumentStatus _rcStatus = DocumentStatus.verified;
   DocumentStatus _pucStatus = DocumentStatus.verified;
   DocumentStatus _serviceRecordsStatus = DocumentStatus.verified;
+  bool _chassisMatchesDocuments = true;
+
+  // Step 8: Photos & Damage Reporting
+  final List<InspectionPhotoItem> _photos = [];
+  final List<DamageReportItem> _damageReports = [];
+  static const _photoCategories = [
+    'Front',
+    'Rear',
+    'Left Side',
+    'Right Side',
+    'Engine Bay',
+    'Interior',
+    'Odometer',
+    'Damage Close-up',
+  ];
+  String _selectedPhotoCategory = 'Front';
+  DamageType _selectedDamageType = DamageType.scratch;
+  DamageSeverity _selectedDamageSeverity = DamageSeverity.minor;
+  final _damageLocationController = TextEditingController();
+  final _damageNotesController = TextEditingController();
 
   @override
   void dispose() {
@@ -91,6 +121,8 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
     _interiorNotesController.dispose();
     _odometerController.dispose();
     _odometerNotesController.dispose();
+    _damageLocationController.dispose();
+    _damageNotesController.dispose();
     super.dispose();
   }
 
@@ -116,8 +148,8 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
     }
   }
 
-  void _submit() {
-    final inspection = VehicleInspection(
+  VehicleInspection _buildInspectionDraft() {
+    return VehicleInspection(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       createdAt: DateTime.now(),
       brand: _brandController.text.trim(),
@@ -129,6 +161,8 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
       doorsStatus: _doorsStatus,
       paintStatus: _paintStatus,
       windowsStatus: _windowsStatus,
+      exteriorPanelsAligned: _exteriorPanelsAligned,
+      lightsAndMirrorsWorking: _lightsAndMirrorsWorking,
       exteriorNotes: _exteriorNotesController.text.trim(),
       hadPreviousAccident: _hadPreviousAccident,
       hadBodyRepairs: _hadBodyRepairs,
@@ -137,29 +171,46 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
       engineCondition: _engineCondition,
       oilLeakage: _oilLeakage,
       unusualSounds: _unusualSounds,
+      engineStartsSmoothly: _engineStartsSmoothly,
+      noExcessiveExhaustSmoke: _noExcessiveExhaustSmoke,
       engineNotes: _engineNotesController.text.trim(),
       tyreCondition: _tyreCondition,
       tyreWear: _tyreWear,
       brakePerformance: _brakePerformance,
       brakeCondition: _brakeCondition,
+      spareTyreAvailable: _spareTyreAvailable,
+      brakesStraightNoPull: _brakesStraightNoPull,
       tyreBrakeNotes: _tyreBrakeNotesController.text.trim(),
       seatsStatus: _seatsStatus,
       dashboardStatus: _dashboardStatus,
       seatBeltsStatus: _seatBeltsStatus,
       acStatus: _acStatus,
+      allInteriorElectronicsWork: _allInteriorElectronicsWork,
+      noWaterDamageOrOdor: _noWaterDamageOrOdor,
       interiorNotes: _interiorNotesController.text.trim(),
       odometerKm: int.tryParse(_odometerController.text.trim()) ?? 0,
       odometerInconsistencySuspected: _odometerInconsistencySuspected,
+      odometerMatchesServiceRecords: _odometerMatchesServiceRecords,
       odometerNotes: _odometerNotesController.text.trim(),
       insuranceStatus: _insuranceStatus,
       rcStatus: _rcStatus,
       pucStatus: _pucStatus,
       serviceRecordsStatus: _serviceRecordsStatus,
+      chassisMatchesDocuments: _chassisMatchesDocuments,
+      damageReports: List<DamageReportItem>.unmodifiable(_damageReports),
+      photos: List<InspectionPhotoItem>.unmodifiable(_photos),
     );
+  }
 
+  void _submit() {
+    final inspection = _buildInspectionDraft();
     widget.onSave(inspection);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Inspection saved for ${inspection.displayName}')),
+      SnackBar(
+        content: Text(
+          'Saved ${inspection.displayName} — Score ${inspection.conditionScore}/100 (${inspection.riskLevel.label})',
+        ),
+      ),
     );
     Navigator.of(context).pop();
   }
@@ -219,7 +270,8 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
                   3 => _buildEngineStep(context),
                   4 => _buildTyresBrakesStep(context),
                   5 => _buildInteriorStep(context),
-                  _ => _buildOdometerAndDocsStep(context),
+                  6 => _buildOdometerAndDocsStep(context),
+                  _ => _buildPhotosDamageReviewStep(context),
                 },
               ),
             ),
@@ -391,6 +443,22 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
           value: _windowsStatus,
           onChanged: (v) => setState(() => _windowsStatus = v),
         ),
+        const SizedBox(height: 12),
+        _YesNoQuestionCard(
+          question: 'Are all exterior panels properly aligned?',
+          subtitle: 'Check gaps around hood, trunk, bumpers, and doors',
+          value: _exteriorPanelsAligned,
+          positiveIsYes: true,
+          onChanged: (v) => setState(() => _exteriorPanelsAligned = v),
+        ),
+        const SizedBox(height: 12),
+        _YesNoQuestionCard(
+          question: 'Are headlights, brake lights, and mirrors working?',
+          subtitle: 'Confirm lenses are intact and indicators function',
+          value: _lightsAndMirrorsWorking,
+          positiveIsYes: true,
+          onChanged: (v) => setState(() => _lightsAndMirrorsWorking = v),
+        ),
         const SizedBox(height: 16),
         TextFormField(
           controller: _exteriorNotesController,
@@ -480,6 +548,22 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
           },
           onChanged: (v) => setState(() => _unusualSounds = v),
         ),
+        const SizedBox(height: 12),
+        _YesNoQuestionCard(
+          question: 'Does the engine start smoothly without hesitation?',
+          subtitle: 'Observe cold start and idle RPM stability',
+          value: _engineStartsSmoothly,
+          positiveIsYes: true,
+          onChanged: (v) => setState(() => _engineStartsSmoothly = v),
+        ),
+        const SizedBox(height: 12),
+        _YesNoQuestionCard(
+          question: 'Is exhaust free from excessive smoke?',
+          subtitle: 'Check for heavy blue, white, or black smoke',
+          value: _noExcessiveExhaustSmoke,
+          positiveIsYes: true,
+          onChanged: (v) => setState(() => _noExcessiveExhaustSmoke = v),
+        ),
         const SizedBox(height: 16),
         TextFormField(
           controller: _engineNotesController,
@@ -546,6 +630,22 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
           value: _brakeCondition,
           onChanged: (v) => setState(() => _brakeCondition = v),
         ),
+        const SizedBox(height: 12),
+        _YesNoQuestionCard(
+          question: 'Is a spare tyre and toolkit available?',
+          subtitle: 'Verify spare condition, jack, and wrench',
+          value: _spareTyreAvailable,
+          positiveIsYes: true,
+          onChanged: (v) => setState(() => _spareTyreAvailable = v),
+        ),
+        const SizedBox(height: 12),
+        _YesNoQuestionCard(
+          question: 'Does the vehicle brake straight without pulling?',
+          subtitle: 'Check steering stability during moderate braking',
+          value: _brakesStraightNoPull,
+          positiveIsYes: true,
+          onChanged: (v) => setState(() => _brakesStraightNoPull = v),
+        ),
         const SizedBox(height: 16),
         TextFormField(
           controller: _tyreBrakeNotesController,
@@ -594,6 +694,22 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
           icon: Icons.ac_unit_rounded,
           value: _acStatus,
           onChanged: (v) => setState(() => _acStatus = v),
+        ),
+        const SizedBox(height: 12),
+        _YesNoQuestionCard(
+          question: 'Do all interior electronics and power windows work?',
+          subtitle: 'Check infotainment, locks, lights, and window switches',
+          value: _allInteriorElectronicsWork,
+          positiveIsYes: true,
+          onChanged: (v) => setState(() => _allInteriorElectronicsWork = v),
+        ),
+        const SizedBox(height: 12),
+        _YesNoQuestionCard(
+          question: 'Is the cabin free of water damage or damp odor?',
+          subtitle: 'Inspect carpets, under seats, and trunk lining',
+          value: _noWaterDamageOrOdor,
+          positiveIsYes: true,
+          onChanged: (v) => setState(() => _noWaterDamageOrOdor = v),
         ),
         const SizedBox(height: 16),
         TextFormField(
@@ -761,8 +877,286 @@ class _VehicleInspectionScreenState extends State<VehicleInspectionScreen> {
             value: _serviceRecordsStatus,
             onChanged: (v) => setState(() => _serviceRecordsStatus = v),
           ),
+          const SizedBox(height: 12),
+          _YesNoQuestionCard(
+            question: 'Does the odometer reading match service records?',
+            subtitle: 'Confirm readings increase consistently over time',
+            value: _odometerMatchesServiceRecords,
+            positiveIsYes: true,
+            onChanged: (v) => setState(() => _odometerMatchesServiceRecords = v),
+          ),
+          const SizedBox(height: 12),
+          _YesNoQuestionCard(
+            question: 'Do chassis and engine numbers match documents?',
+            subtitle: 'Verify VIN/chassis stamping against RC and insurance',
+            value: _chassisMatchesDocuments,
+            positiveIsYes: true,
+            onChanged: (v) => setState(() => _chassisMatchesDocuments = v),
+          ),
         ],
       ),
+    );
+  }
+
+  void _addPhoto() {
+    final index = _photos.length + 1;
+    final slug = _selectedPhotoCategory.toLowerCase().replaceAll(' ', '_');
+    setState(() {
+      _photos.add(
+        InspectionPhotoItem(
+          id: '${DateTime.now().microsecondsSinceEpoch}_$index',
+          label: _selectedPhotoCategory,
+          fileName: '${slug}_$index.jpg',
+          capturedAt: DateTime.now(),
+        ),
+      );
+    });
+  }
+
+  void _addDamageReport() {
+    final location = _damageLocationController.text.trim();
+    if (location.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a damage location (e.g. Front Bumper)')),
+      );
+      return;
+    }
+    setState(() {
+      _damageReports.add(
+        DamageReportItem(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          type: _selectedDamageType,
+          location: location,
+          severity: _selectedDamageSeverity,
+          notes: _damageNotesController.text.trim(),
+        ),
+      );
+      _damageLocationController.clear();
+      _damageNotesController.clear();
+    });
+  }
+
+  Widget _buildPhotosDamageReviewStep(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final draft = _buildInspectionDraft();
+    final riskColor = switch (draft.riskLevel) {
+      RiskLevel.low => const Color(0xFF0F766E),
+      RiskLevel.medium => const Color(0xFFB45309),
+      RiskLevel.high => const Color(0xFFB91C1C),
+    };
+    final factors = draft.riskFactors;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Score & Risk Summary Card
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: riskColor.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: riskColor.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Inspection Score',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: riskColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          '${draft.conditionScore} / 100',
+                          style: textTheme.headlineMedium?.copyWith(
+                            color: riskColor,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: riskColor,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      draft.riskLevel.label,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (factors.isEmpty)
+                Text(
+                  'No major risk factors detected.',
+                  style: textTheme.bodySmall?.copyWith(color: riskColor),
+                )
+              else
+                for (final f in factors)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      '• $f',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: riskColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        // Photo Upload Section
+        Text(
+          'Vehicle Photos',
+          style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final category in _photoCategories)
+              ChoiceChip(
+                label: Text(category),
+                selected: _selectedPhotoCategory == category,
+                onSelected: (_) => setState(() => _selectedPhotoCategory = category),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _addPhoto,
+          icon: const Icon(Icons.add_a_photo_outlined),
+          label: Text('Upload $_selectedPhotoCategory Photo'),
+        ),
+        if (_photos.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Card(
+            child: Column(
+              children: [
+                for (final photo in _photos)
+                  ListTile(
+                    leading: Icon(Icons.photo_outlined, color: colors.primary),
+                    title: Text(photo.label),
+                    subtitle: Text(photo.fileName),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      onPressed: () => setState(() => _photos.remove(photo)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 20),
+
+        // Damage Reporting Section
+        Text(
+          'Damage Reporting',
+          style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final type in DamageType.values)
+                      ChoiceChip(
+                        label: Text(type.label),
+                        selected: _selectedDamageType == type,
+                        onSelected: (_) => setState(() => _selectedDamageType = type),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _damageLocationController,
+                  decoration: const InputDecoration(
+                    labelText: 'Location / Panel',
+                    hintText: 'e.g. Rear Bumper, Left Door',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    for (final severity in DamageSeverity.values) ...[
+                      Expanded(
+                        child: ChoiceChip(
+                          label: Center(child: Text(severity.label)),
+                          selected: _selectedDamageSeverity == severity,
+                          onSelected: (_) => setState(() => _selectedDamageSeverity = severity),
+                        ),
+                      ),
+                      if (severity != DamageSeverity.values.last) const SizedBox(width: 8),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _damageNotesController,
+                  decoration: const InputDecoration(
+                    labelText: 'Damage Notes (Optional)',
+                    hintText: 'Size or description of damage',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: _addDamageReport,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Add Damage Report'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_damageReports.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Card(
+            child: Column(
+              children: [
+                for (final damage in _damageReports)
+                  ListTile(
+                    leading: Icon(Icons.report_problem_outlined, color: colors.secondary),
+                    title: Text('${damage.type.label} — ${damage.location}'),
+                    subtitle: Text(
+                      damage.notes.isNotEmpty
+                          ? '${damage.severity.label} • ${damage.notes}'
+                          : damage.severity.label,
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      onPressed: () => setState(() => _damageReports.remove(damage)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -997,17 +1391,23 @@ class _YesNoQuestionCard extends StatelessWidget {
     required this.subtitle,
     required this.value,
     required this.onChanged,
+    this.positiveIsYes = false,
   });
 
   final String question;
   final String subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
+  final bool positiveIsYes;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    const goodColor = Color(0xFF0F766E);
+    const warnColor = Color(0xFFB45309);
+    final noColor = positiveIsYes ? warnColor : goodColor;
+    final yesColor = positiveIsYes ? goodColor : warnColor;
 
     return Card(
       child: Padding(
@@ -1031,13 +1431,13 @@ class _YesNoQuestionCard extends StatelessWidget {
                   child: ChoiceChip(
                     label: const Center(child: Text('No')),
                     selected: !value,
-                    selectedColor: const Color(0xFF0F766E).withValues(alpha: 0.16),
+                    selectedColor: noColor.withValues(alpha: 0.16),
                     labelStyle: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: !value ? const Color(0xFF0F766E) : colors.onSurfaceVariant,
+                      color: !value ? noColor : colors.onSurfaceVariant,
                     ),
                     side: BorderSide(
-                      color: !value ? const Color(0xFF0F766E) : colors.outlineVariant,
+                      color: !value ? noColor : colors.outlineVariant,
                     ),
                     onSelected: (_) => onChanged(false),
                   ),
@@ -1047,13 +1447,13 @@ class _YesNoQuestionCard extends StatelessWidget {
                   child: ChoiceChip(
                     label: const Center(child: Text('Yes')),
                     selected: value,
-                    selectedColor: const Color(0xFFB45309).withValues(alpha: 0.16),
+                    selectedColor: yesColor.withValues(alpha: 0.16),
                     labelStyle: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: value ? const Color(0xFFB45309) : colors.onSurfaceVariant,
+                      color: value ? yesColor : colors.onSurfaceVariant,
                     ),
                     side: BorderSide(
-                      color: value ? const Color(0xFFB45309) : colors.outlineVariant,
+                      color: value ? yesColor : colors.outlineVariant,
                     ),
                     onSelected: (_) => onChanged(true),
                   ),

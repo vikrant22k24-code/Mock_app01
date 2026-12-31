@@ -115,6 +115,21 @@ void main() {
     expect(find.text('Registration Certificate (RC)'), findsOneWidget);
     expect(find.text('Pollution Certificate (PUC)'), findsOneWidget);
     expect(find.text('Service Records'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // Step 8: Photos, Damage & Review
+    expect(find.text('Inspection Score'), findsOneWidget);
+    expect(find.text('Low Risk'), findsOneWidget);
+    await tester.tap(find.text('Upload Front Photo'));
+    await tester.pumpAndSettle();
+    expect(find.text('front_1.jpg'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Location / Panel'), 'Rear Bumper');
+    await tester.tap(find.text('Add Damage Report'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scratch — Rear Bumper'), findsOneWidget);
+
     await tester.tap(find.text('Save Inspection'));
     await tester.pumpAndSettle();
 
@@ -124,6 +139,8 @@ void main() {
     expect(find.text('2023 Toyota Fortuner'), findsOneWidget);
     expect(find.textContaining('SUV'), findsOneWidget);
     expect(find.textContaining('MH12AB1234'), findsOneWidget);
+    expect(find.text('Score: 98/100'), findsOneWidget);
+    expect(find.text('Low Risk'), findsOneWidget);
     expect(find.text('32000 km'), findsOneWidget);
     expect(find.text('Docs: 4/4'), findsOneWidget);
   });

@@ -71,6 +71,7 @@ class InspectionHistoryScreen extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final item = inspections[index];
+                final riskColor = _colorForRisk(item.riskLevel);
                 return Card(
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -115,16 +116,12 @@ class InspectionHistoryScreen extends StatelessWidget {
                                   runSpacing: 4,
                                   children: [
                                     _StatusPill(
-                                      label: item.hasAnyAccidentFlag
-                                          ? 'Accident / Repair Flagged'
-                                          : 'No Accidents',
-                                      color: item.hasAnyAccidentFlag
-                                          ? const Color(0xFFB45309)
-                                          : const Color(0xFF0F766E),
+                                      label: 'Score: ${item.conditionScore}/100',
+                                      color: riskColor,
                                     ),
                                     _StatusPill(
-                                      label: 'Engine: ${item.engineCondition.label}',
-                                      color: _colorForRating(item.engineCondition),
+                                      label: item.riskLevel.label,
+                                      color: riskColor,
                                     ),
                                     _StatusPill(
                                       label: '${item.odometerKm} km',
@@ -155,10 +152,10 @@ class InspectionHistoryScreen extends StatelessWidget {
   }
 }
 
-Color _colorForRating(CheckRating rating) => switch (rating) {
-      CheckRating.good => const Color(0xFF0F766E),
-      CheckRating.fair => const Color(0xFFB45309),
-      CheckRating.issue => const Color(0xFFB91C1C),
+Color _colorForRisk(RiskLevel risk) => switch (risk) {
+      RiskLevel.low => const Color(0xFF0F766E),
+      RiskLevel.medium => const Color(0xFFB45309),
+      RiskLevel.high => const Color(0xFFB91C1C),
     };
 
 class _StatusPill extends StatelessWidget {
@@ -198,11 +195,88 @@ class _InspectionDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final riskColor = _colorForRisk(inspection.riskLevel);
+    final factors = inspection.riskFactors;
+
     return Scaffold(
       appBar: AppBar(title: Text(inspection.registrationNumber)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: riskColor.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: riskColor.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Condition Score',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: riskColor,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            '${inspection.conditionScore} / 100',
+                            style: textTheme.headlineMedium?.copyWith(
+                              color: riskColor,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: riskColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        inspection.riskLevel.label,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (factors.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  for (final f in factors)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '• $f',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: riskColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ] else ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'No major risk factors identified.',
+                    style: textTheme.bodySmall?.copyWith(color: riskColor),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           _DetailCard(
             title: 'Vehicle Details',
             rows: [
@@ -220,6 +294,8 @@ class _InspectionDetailScreen extends StatelessWidget {
               ('Doors', inspection.doorsStatus.label),
               ('Paint', inspection.paintStatus.label),
               ('Windows', inspection.windowsStatus.label),
+              ('Panels Aligned', inspection.exteriorPanelsAligned ? 'Yes' : 'No'),
+              ('Lights & Mirrors Working', inspection.lightsAndMirrorsWorking ? 'Yes' : 'No'),
               if (inspection.exteriorNotes.isNotEmpty) ('Notes', inspection.exteriorNotes),
             ],
           ),
@@ -240,6 +316,8 @@ class _InspectionDetailScreen extends StatelessWidget {
               ('Engine Condition', inspection.engineCondition.label),
               ('Oil Leakage', inspection.oilLeakageLabel),
               ('Unusual Sounds', inspection.unusualSoundsLabel),
+              ('Starts Smoothly', inspection.engineStartsSmoothly ? 'Yes' : 'No'),
+              ('No Excessive Smoke', inspection.noExcessiveExhaustSmoke ? 'Yes' : 'No'),
               if (inspection.engineNotes.isNotEmpty) ('Notes', inspection.engineNotes),
             ],
           ),
@@ -251,6 +329,8 @@ class _InspectionDetailScreen extends StatelessWidget {
               ('Tyre Wear', inspection.tyreWearLabel),
               ('Brake Performance', inspection.brakePerformance.label),
               ('Brake Condition', inspection.brakeCondition.label),
+              ('Spare Tyre Available', inspection.spareTyreAvailable ? 'Yes' : 'No'),
+              ('Brakes Straight (No Pull)', inspection.brakesStraightNoPull ? 'Yes' : 'No'),
               if (inspection.tyreBrakeNotes.isNotEmpty) ('Notes', inspection.tyreBrakeNotes),
             ],
           ),
@@ -262,6 +342,8 @@ class _InspectionDetailScreen extends StatelessWidget {
               ('Dashboard', inspection.dashboardStatus.label),
               ('Seat Belts', inspection.seatBeltsStatus.label),
               ('Air Conditioning', inspection.acStatus.label),
+              ('Electronics Working', inspection.allInteriorElectronicsWork ? 'Yes' : 'No'),
+              ('No Water Damage / Odor', inspection.noWaterDamageOrOdor ? 'Yes' : 'No'),
               if (inspection.interiorNotes.isNotEmpty) ('Notes', inspection.interiorNotes),
             ],
           ),
@@ -271,6 +353,10 @@ class _InspectionDetailScreen extends StatelessWidget {
             rows: [
               ('Reading', '${inspection.odometerKm} km'),
               ('Check Status', inspection.odometerInconsistencySummary),
+              (
+                'Matches Service Records',
+                inspection.odometerMatchesServiceRecords ? 'Yes' : 'No',
+              ),
               (
                 'Manual Flag',
                 inspection.odometerInconsistencySuspected ? 'Inconsistency suspected' : 'None',
@@ -286,7 +372,30 @@ class _InspectionDetailScreen extends StatelessWidget {
               ('Registration Certificate (RC)', inspection.rcStatus.label),
               ('Pollution Certificate (PUC)', inspection.pucStatus.label),
               ('Service Records', inspection.serviceRecordsStatus.label),
+              ('Chassis Matches Docs', inspection.chassisMatchesDocuments ? 'Yes' : 'No'),
             ],
+          ),
+          const SizedBox(height: 12),
+          _DetailCard(
+            title: 'Damage Report (${inspection.damageReports.length})',
+            rows: inspection.damageReports.isEmpty
+                ? const [('Status', 'No damage reported')]
+                : [
+                    for (final d in inspection.damageReports)
+                      (
+                        '${d.type.label} (${d.severity.label})',
+                        d.notes.isNotEmpty ? '${d.location} — ${d.notes}' : d.location,
+                      ),
+                  ],
+          ),
+          const SizedBox(height: 12),
+          _DetailCard(
+            title: 'Inspection Photos (${inspection.photos.length})',
+            rows: inspection.photos.isEmpty
+                ? const [('Status', 'No photos uploaded')]
+                : [
+                    for (final p in inspection.photos) (p.label, p.fileName),
+                  ],
           ),
         ],
       ),

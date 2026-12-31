@@ -47,4 +47,57 @@ void main() {
     expect(find.text('Inspection History'), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
   });
+
+  testWidgets('Vehicle inspection flow saves to Inspection History', (tester) async {
+    await tester.pumpWidget(const AutomobileApp());
+
+    // Enter via Login
+    await tester.tap(find.text('Log In'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'inspector@buyrightauto.com');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'secret123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Log In'));
+    await tester.pumpAndSettle();
+
+    // Open Vehicle Inspection
+    await tester.tap(find.text('Vehicle Inspection'));
+    await tester.pumpAndSettle();
+
+    // Step 1: Vehicle Type & Details
+    await tester.tap(find.text('SUV'));
+    await tester.enterText(find.widgetWithText(TextFormField, 'Brand'), 'Toyota');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Model'), 'Fortuner');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Year'), '2023');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Registration Number'), 'MH12AB1234');
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // Step 2: Exterior Inspection
+    expect(find.text('Body'), findsOneWidget);
+    expect(find.text('Doors'), findsOneWidget);
+    expect(find.text('Paint'), findsOneWidget);
+    expect(find.text('Windows'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // Step 3: Accident Detection
+    expect(find.text('Has the vehicle been in a previous accident?'), findsOneWidget);
+    expect(find.text('Have there been any previous body repairs?'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // Step 4: Engine Inspection
+    expect(find.text('Engine Condition'), findsOneWidget);
+    expect(find.text('Oil Leakage'), findsOneWidget);
+    expect(find.text('Unusual Sounds'), findsOneWidget);
+    await tester.tap(find.text('Save Inspection'));
+    await tester.pumpAndSettle();
+
+    // Verify saved in Inspection History
+    await tester.tap(find.text('Inspection History'));
+    await tester.pumpAndSettle();
+    expect(find.text('2023 Toyota Fortuner'), findsOneWidget);
+    expect(find.textContaining('SUV'), findsOneWidget);
+    expect(find.textContaining('MH12AB1234'), findsOneWidget);
+  });
 }

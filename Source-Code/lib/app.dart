@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models/user_profile.dart';
+import 'models/vehicle_inspection.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
@@ -25,6 +26,7 @@ class _AutomobileAppState extends State<AutomobileApp> {
   _AppRoute _route = _AppRoute.welcome;
   UserProfile? _currentUser;
   final Map<String, UserProfile> _registeredUsers = {};
+  final List<VehicleInspection> _inspections = [];
 
   @override
   void initState() {
@@ -95,6 +97,12 @@ class _AutomobileAppState extends State<AutomobileApp> {
     });
   }
 
+  void _handleSaveInspection(VehicleInspection inspection) {
+    setState(() {
+      _inspections.insert(0, inspection);
+    });
+  }
+
   void _handleLogout() {
     setState(() {
       _currentUser = null;
@@ -122,6 +130,8 @@ class _AutomobileAppState extends State<AutomobileApp> {
       _AppRoute.home => HomeScreen(
           user: _currentUser ??
               const UserProfile(name: 'Guest', phone: '', email: 'guest@buyrightauto.com'),
+          inspections: _inspections,
+          onSaveInspection: _handleSaveInspection,
           onLogout: _handleLogout,
         ),
     };

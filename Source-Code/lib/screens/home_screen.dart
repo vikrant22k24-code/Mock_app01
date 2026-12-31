@@ -1,16 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/user_profile.dart';
+import '../models/vehicle_inspection.dart';
 import '../widgets/buyright_logo.dart';
+import 'inspection_history_screen.dart';
+import 'vehicle_inspection_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.user,
+    required this.inspections,
+    required this.onSaveInspection,
     required this.onLogout,
   });
 
   final UserProfile user;
+  final List<VehicleInspection> inspections;
+  final ValueChanged<VehicleInspection> onSaveInspection;
   final VoidCallback onLogout;
 
   void _openSection(BuildContext context, Widget page) {
@@ -103,11 +110,7 @@ class HomeScreen extends StatelessWidget {
               subtitle: 'Start a new vehicle condition check',
               onTap: () => _openSection(
                 context,
-                const _PlaceholderSectionScreen(
-                  title: 'Vehicle Inspection',
-                  icon: Icons.car_repair_rounded,
-                  message: 'Vehicle inspection workflow will be added in the next phase.',
-                ),
+                VehicleInspectionScreen(onSave: onSaveInspection),
               ),
             ),
             const SizedBox(height: 12),
@@ -115,14 +118,12 @@ class HomeScreen extends StatelessWidget {
               icon: Icons.history_rounded,
               iconColor: const Color(0xFFD97706),
               title: 'Inspection History',
-              subtitle: 'View completed inspection reports',
+              subtitle: inspections.isEmpty
+                  ? 'View completed inspection reports'
+                  : '${inspections.length} saved inspection${inspections.length == 1 ? '' : 's'}',
               onTap: () => _openSection(
                 context,
-                const _PlaceholderSectionScreen(
-                  title: 'Inspection History',
-                  icon: Icons.history_rounded,
-                  message: 'No inspections recorded yet. Completed reports will appear here.',
-                ),
+                InspectionHistoryScreen(inspections: inspections),
               ),
             ),
             const SizedBox(height: 12),
@@ -201,61 +202,6 @@ class _HomeOptionCard extends StatelessWidget {
                 ),
               ),
               Icon(Icons.chevron_right_rounded, color: colors.onSurfaceVariant),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PlaceholderSectionScreen extends StatelessWidget {
-  const _PlaceholderSectionScreen({
-    required this.title,
-    required this.icon,
-    required this.message,
-  });
-
-  final String title;
-  final IconData icon;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, size: 38, color: colors.primary),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                title,
-                style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  height: 1.4,
-                ),
-              ),
             ],
           ),
         ),
